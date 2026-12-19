@@ -1,0 +1,20 @@
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'yarn'
+      - run: yarn install --frozen-lockfile || yarn install
+      - run: yarn build
+      - name: Pack static files
+        run: |
+          # 按实际输出目录替换 DIST_DIR（如 dist / build / _site）
+          DIST_DIR="dist"
+          test -d "$DIST_DIR"
+          tar -czf site-dist.tar.gz -C "$DIST_DIR" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: static-site-dist
+          path: site-dist.tar.gz
