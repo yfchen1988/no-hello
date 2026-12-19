@@ -8,18 +8,46 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
           cache: 'yarn'
-      - run: yarn install --frozen-lockfile || yarn install
-      - run: yarn build
+
+      - name: Enable Corepack if needed
+        run: |
+          node -v
+          yarn -v
+          corepack enable || true
+
+      - name: Install dependencies
+        run: yarn install --immutable || yarn install --frozen-lockfile || yarn install
+
+      - name: Build site
+        run: yarn build
+
       - name: Pack static files
         run: |
-          DIST_DIR="dist"
-          test -d "$DIST_DIR"
+          DIST_DIR=""
+          for d in dist _site build public out; do
+            if [ -d "$d" ]; then
+              DIST_DIR="$d"
+              break
+            fi
+          done
+
+          if [ -z "$DIST_DIR" ]; then
+            echo "未找到常见静态输出目录，仓库顶层与常见子目录如下："
+            ls -la
+            find . -maxdepth 3 -name "index.html" 2>/dev/null || true
+            exit 1
+          fi
+
+          echo "打包目录: $DIST_DIR"
           tar -czf site-dist.tar.gz -C "$DIST_DIR" .
+
       - uses: actions/upload-artifact@v4
         with:
           name: static-site-dist
           path: site-dist.tar.gz
+          if-no-files-found: error
